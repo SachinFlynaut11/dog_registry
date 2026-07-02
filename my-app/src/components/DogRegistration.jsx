@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { createRegistration } from "../axios/apiCall";
 
 const DogRegistration = () => {
   const navigate = useNavigate();
+  const today = new Date().toISOString().split("T")[0];
 
   const [formData, setFormData] = useState({
     DogName: "",
@@ -12,13 +14,14 @@ const DogRegistration = () => {
     DogColor2: "",
     DogDob: "",
     DogGender: "",
-    neutered: false,
-    spayed: false,
+    neutered: "",
+    spayed: "",
     ownerName: "",
     email: "",
     phone: "",
     address: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -29,18 +32,73 @@ const DogRegistration = () => {
     });
   };
 
+  const handleBooleanSelect = (name, value) => {
+    setFormData({
+      ...formData,
+      [name]: value === "" ? "" : value === "yes",
+    });
+  };
+
+  const validateForm = () => {
+    const requiredFields = [
+      "DogName",
+      "DogBreed",
+      "DogColor1",
+      "DogColor2",
+      "DogDob",
+      "DogGender",
+      "neutered",
+      "spayed",
+      "ownerName",
+      "email",
+      "phone",
+      "address",
+    ];
+
+    for (const field of requiredFields) {
+      if (!String(formData[field]).trim()) {
+        toast.error(`${field} is required`);
+        return false;
+      }
+    }
+
+    const selectedDob = new Date(formData.DogDob);
+    const currentDate = new Date();
+    currentDate.setHours(0, 0, 0, 0);
+    if (selectedDob >= currentDate) {
+      toast.error("Dog date of birth must be in the past");
+      return false;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRegex = /^[6-9]\d{9}$/;
+    if (!phoneRegex.test(formData.phone)) {
+      toast.error("Invalid phone number");
+      return false;
+    }
+    if (!emailRegex.test(formData.email)) {
+      toast.error("Invalid email address");
+      return false;
+    }
+
+    return true;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!validateForm()) return;
 
     try {
+      setIsSubmitting(true);
       await createRegistration(formData);
-
-      alert("Dog Registration Successful");
-
+      toast.success("Dog registration successful");
       navigate("/dashboard");
     } catch (error) {
       console.log(error);
-      alert("Registration Failed");
+      const message = error?.response?.data?.message || "Registration failed";
+      toast.error(message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -65,38 +123,66 @@ const DogRegistration = () => {
             className="border p-3 rounded"
           />
 
-          <input
-            type="text"
+          <select
             name="DogBreed"
-            placeholder="Dog Breed"
             value={formData.DogBreed}
             onChange={handleChange}
             className="border p-3 rounded"
-          />
+          >
+            <option value="">Select Breed</option>
+            <option value="Labrador Retriever">Labrador Retriever</option>
+            <option value="German Shepherd">German Shepherd</option>
+            <option value="Golden Retriever">Golden Retriever</option>
+            <option value="Poodle">Poodle</option>
+            <option value="Bulldog">Bulldog</option>
+            <option value="Beagle">Beagle</option>
+            <option value="Rottweiler">Rottweiler</option>
+            <option value="Dachshund">Dachshund</option>
+            <option value="Pug">Pug</option>
+            <option value="Mixed">Mixed</option>
+          </select>
 
-          <input
-            type="text"
+          <select
             name="DogColor1"
-            placeholder="Dog Color 1"
             value={formData.DogColor1}
             onChange={handleChange}
             className="border p-3 rounded"
-          />
+          >
+            <option value="">Primary Color</option>
+            <option value="Black">Black</option>
+            <option value="White">White</option>
+            <option value="Brown">Brown</option>
+            <option value="Golden">Golden</option>
+            <option value="Yellow">Yellow</option>
+            <option value="Cream">Cream</option>
+            <option value="Grey">Grey</option>
+            <option value="Brindle">Brindle</option>
+          </select>
 
-          <input
-            type="text"
+          <select
             name="DogColor2"
-            placeholder="Dog Color 2"
             value={formData.DogColor2}
             onChange={handleChange}
             className="border p-3 rounded"
-          />
+          >
+            <option value="">Secondary Color (optional)</option>
+            <option value="Black">Black</option>
+            <option value="White">White</option>
+            <option value="Brown">Brown</option>
+            <option value="Golden">Golden</option>
+            <option value="Yellow">Yellow</option>
+            <option value="Cream">Cream</option>
+            <option value="Grey">Grey</option>
+            <option value="Brindle">Brindle</option>
+            <option value="None">None</option>
+          </select>
 
           <input
             type="date"
             name="DogDob"
             value={formData.DogDob}
             onChange={handleChange}
+            max={today}
             className="border p-3 rounded"
           />
 
@@ -147,32 +233,47 @@ const DogRegistration = () => {
             className="border p-3 rounded"
           />
 
-          <label className="flex gap-2 items-center">
-            <input
-              type="checkbox"
-              name="neutered"
-              checked={formData.neutered}
-              onChange={handleChange}
-            />
-            Neutered
-          </label>
+          <select
+            name="neutered"
+            value={
+              formData.neutered === ""
+                ? ""
+                : formData.neutered
+                  ? "yes"
+                  : "no"
+            }
+            onChange={(e) => handleBooleanSelect("neutered", e.target.value)}
+            className="border p-3 rounded"
+          >
+            <option value="">Select Neutered Status</option>
+            <option value="no">Neutered: No</option>
+            <option value="yes">Neutered: Yes</option>
+          </select>
 
-          <label className="flex gap-2 items-center">
-            <input
-              type="checkbox"
-              name="spayed"
-              checked={formData.spayed}
-              onChange={handleChange}
-            />
-            Spayed
-          </label>
+          <select
+            name="spayed"
+            value={
+              formData.spayed === ""
+                ? ""
+                : formData.spayed
+                  ? "yes"
+                  : "no"
+            }
+            onChange={(e) => handleBooleanSelect("spayed", e.target.value)}
+            className="border p-3 rounded"
+          >
+            <option value="">Select Spayed Status</option>
+            <option value="no">Spayed: No</option>
+            <option value="yes">Spayed: Yes</option>
+          </select>
         </div>
 
         <button
           type="submit"
+          disabled={isSubmitting}
           className="w-full mt-6 bg-blue-500 text-white p-3 rounded"
         >
-          Register Dog
+          {isSubmitting ? "Registering..." : "Register Dog"}
         </button>
       </form>
     </div>
